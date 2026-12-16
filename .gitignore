@@ -12,3 +12,5 @@ release-key.jks
 .env.*
 architecture-report.html
 .codex-remote-attachments/
+.claude/
+verify-evidence/
