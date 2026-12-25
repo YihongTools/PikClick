@@ -2,6 +2,8 @@ package com.pikclick.app;
 
 import org.junit.Test;
 
+import java.util.Locale;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -22,6 +24,24 @@ public class ClickPolicyTest {
         assertEquals(0.1f, ClickPolicy.INSTANCE.safeDelay(-1f), 0f);
         assertEquals(60f, ClickPolicy.INSTANCE.safeDelay(99f), 0f);
         assertEquals(3.5f, ClickPolicy.INSTANCE.safeDelay(Float.NaN), 0f);
+    }
+
+    @Test public void displayedDelayCanBeReadBackInCommaDecimalLocale() {
+        Locale original = Locale.getDefault();
+        Locale.setDefault(Locale.GERMANY);
+        try {
+            String shown = ClickPolicy.INSTANCE.formatDelay(3.5f);
+            assertEquals("3.5", shown);
+            assertEquals(Float.valueOf(3.5f), ClickPolicy.INSTANCE.parseDelay(shown));
+        } finally {
+            Locale.setDefault(original);
+        }
+    }
+
+    @Test public void acceptsCommaDecimalAndRejectsText() {
+        assertEquals(Float.valueOf(3.5f), ClickPolicy.INSTANCE.parseDelay(" 3,5 "));
+        assertEquals(null, ClickPolicy.INSTANCE.parseDelay(""));
+        assertEquals(null, ClickPolicy.INSTANCE.parseDelay("abc"));
     }
 
     @Test public void newerSequenceInvalidatesOlderCallbacks() {

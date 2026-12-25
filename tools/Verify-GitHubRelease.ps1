@@ -26,7 +26,7 @@ function Compare-ArtifactIntegrity {
     param([string]$LocalSha,[string]$DownloadedSha,[string]$GithubDigest,[AllowNull()][string]$SidecarSha)
     if ([string]::IsNullOrWhiteSpace($GithubDigest)) { return [pscustomobject]@{RemoteIntegrity='NOT VERIFIED';LocalIdentity='NOT VERIFIED';Status='NOT VERIFIED';ExitCode=21} }
     try { $github=Normalize-GitHubDigest $GithubDigest } catch { return [pscustomobject]@{RemoteIntegrity='NOT VERIFIED';LocalIdentity='NOT VERIFIED';Status='NOT VERIFIED';ExitCode=21} }
-    $remotePass=($DownloadedSha -eq $github -and ($null -eq $SidecarSha -or $SidecarSha -eq $DownloadedSha))
+    $remotePass=($DownloadedSha -eq $github -and ([string]::IsNullOrEmpty($SidecarSha) -or $SidecarSha -eq $DownloadedSha))
     $remoteStatus=if($remotePass){'PASS'}else{'FAIL'}
     $identityStatus=if($remotePass -and $LocalSha -eq $DownloadedSha){'PASS'}elseif($remotePass){'FAIL'}else{'NOT VERIFIED'}
     $overall=if($remotePass -and $identityStatus -eq 'PASS'){'PASS'}elseif($remotePass){'FAIL'}else{'FAIL'}

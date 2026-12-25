@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Point
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -34,6 +35,7 @@ class OverlayBubbleService : Service() {
     private var closeLayoutParams: WindowManager.LayoutParams? = null
     private var pendingClick: Runnable? = null
     private var countdownTick: Runnable? = null
+    private var clickTimeout: Runnable? = null
     private var isWaiting = false
     private val sequenceGate = ClickSequenceGate()
     private val latestClickTarget = LatestClickTarget<Point>()
@@ -187,6 +189,7 @@ class OverlayBubbleService : Service() {
                     val dx = (event.rawX - touchStartX).toInt()
                     val dy = (event.rawY - touchStartY).toInt()
                     moved = moved || abs(dx) > dp(DRAG_THRESHOLD_DP) || abs(dy) > dp(DRAG_THRESHOLD_DP)
+                    if (!moved) return@setOnTouchListener true
                     params.x = initialX + dx
                     params.y = initialY + dy
                     if (!safeUpdateViewLayout(view, params)) return@setOnTouchListener false
@@ -195,13 +198,14 @@ class OverlayBubbleService : Service() {
                 }
 
                 MotionEvent.ACTION_UP -> {
+                    if (!moved) {
+                        view.performClick()
+                        return@setOnTouchListener true
+                    }
                     clampBubblePosition(params, view)
                     if (!safeUpdateViewLayout(view, params)) return@setOnTouchListener false
                     updateCloseButtonPosition(params, view.width)
                     ClickSettings.saveBubblePosition(this, params.x, params.y)
-                    if (!moved) {
-                        view.performClick()
-                    }
                     true
                 }
 
@@ -311,17 +315,16 @@ class OverlayBubbleService : Service() {
         }
 
         setBubbleTouchable(false)
-        scheduleBubbleTouchableReset(sequenceId)
+        scheduleClickTimeout(sequenceId, failureMessage)
         handler.postDelayed(
             {
-                if (!isActiveSequence(sequenceId)) {
-                    setBubbleTouchable(true)
-                    return@postDelayed
-                }
+                // Whatever ended the sequence already restored touch handling.
+                if (!isActiveSequence(sequenceId)) return@postDelayed
                 AutoClickAccessibilityService.performClick(clickPoint) { success ->
                     handler.post {
-                        setBubbleTouchable(true)
                         if (!isActiveSequence(sequenceId)) return@post
+                        cancelClickTimeout()
+                        setBubbleTouchable(true)
                         if (success) {
                             Toast.makeText(this, successMessage, Toast.LENGTH_SHORT).show()
                             onSuccess()
@@ -375,19 +378,27 @@ class OverlayBubbleService : Service() {
         )
     }
 
-    private fun scheduleBubbleTouchableReset(sequenceId: Int) {
-        handler.postDelayed(
-            {
-                if (isActiveSequence(sequenceId)) {
-                    setBubbleTouchable(true)
-                }
-            },
-            CLICK_TIMEOUT_MS,
-        )
+    /** Ends a click whose gesture callback never arrives; cleared once the click finishes. */
+    private fun scheduleClickTimeout(sequenceId: Int, failureMessage: String) {
+        cancelClickTimeout()
+        val task = Runnable {
+            clickTimeout = null
+            if (!isActiveSequence(sequenceId)) return@Runnable
+            resetAfterClick(R.string.bubble_failed)
+            Toast.makeText(this, failureMessage, Toast.LENGTH_SHORT).show()
+        }
+        clickTimeout = task
+        handler.postDelayed(task, CLICK_TIMEOUT_MS)
+    }
+
+    private fun cancelClickTimeout() {
+        clickTimeout?.let { handler.removeCallbacks(it) }
+        clickTimeout = null
     }
 
     private fun cancelPendingClick() {
         sequenceGate.invalidate()
+        cancelClickTimeout()
         setBubbleTouchable(true)
         pendingClick?.let { handler.removeCallbacks(it) }
         countdownTick?.let { handler.removeCallbacks(it) }
@@ -400,6 +411,7 @@ class OverlayBubbleService : Service() {
 
     private fun resetAfterClick(finalLabelRes: Int = R.string.bubble_start) {
         val resetSequenceId = sequenceGate.begin()
+        cancelClickTimeout()
         setBubbleTouchable(true)
         countdownTick?.let { handler.removeCallbacks(it) }
         pendingClick = null
@@ -468,11 +480,21 @@ class OverlayBubbleService : Service() {
         view.getLocationOnScreen(location)
         val centerX = location[0] + view.width / 2
         val centerY = location[1] + view.height / 2
-        val displayMetrics = resources.displayMetrics
-        if (centerX !in 0..displayMetrics.widthPixels || centerY !in 0..displayMetrics.heightPixels) {
+        val screen = fullScreenSize()
+        if (centerX !in 0..screen.x || centerY !in 0..screen.y) {
             return null
         }
         return latestClickTarget.update(Point(centerX, centerY))
+    }
+
+    /** Matches getLocationOnScreen(), which includes system bars that displayMetrics may leave out. */
+    private fun fullScreenSize(): Point {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windowManager.maximumWindowMetrics.bounds
+            return Point(bounds.width(), bounds.height())
+        }
+        @Suppress("DEPRECATION")
+        return Point().also { windowManager.defaultDisplay.getRealSize(it) }
     }
 
     private fun hasRequiredPermissions(): Boolean {

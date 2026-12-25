@@ -1,6 +1,12 @@
 package com.pikclick.app
 
+import java.util.Locale
+
 object ClickPolicy {
+    fun parseDelay(text: String): Float? = text.trim().replace(',', '.').toFloatOrNull()
+
+    fun formatDelay(seconds: Float): String = String.format(Locale.US, "%.1f", seconds)
+
     fun isValidDelay(seconds: Float): Boolean =
         seconds.isFinite() && seconds in ClickSettings.MIN_DELAY_SECONDS..ClickSettings.MAX_DELAY_SECONDS
 

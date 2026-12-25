@@ -49,4 +49,5 @@
     <string name="delay_description">兩次點擊之間的等待時間</string>
     <string name="operation_hint">點選圓點執行第一次點擊\n倒數結束後自動執行第二次點擊</string>
     <string name="safety_title">安全提醒</string>
+    <string name="no_browser_available">找不到可開啟網頁的 App</string>
 </resources>

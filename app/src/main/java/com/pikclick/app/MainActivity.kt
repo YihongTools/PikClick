@@ -2,16 +2,19 @@ package com.pikclick.app
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -45,6 +48,14 @@ class MainActivity : Activity() {
     private fun createContentView(): View {
         val root = ScrollView(this).apply {
             setBackgroundColor(getColor(R.color.surface_screen))
+            // Android 15+ draws edge-to-edge; older versions already consume these insets, so they arrive as zero.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                setOnApplyWindowInsetsListener { view, insets ->
+                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                    view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                    WindowInsets.CONSUMED
+                }
+            }
         }
 
         val content = LinearLayout(this).apply {
@@ -194,7 +205,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 delayInput = EditText(this@MainActivity).apply {
-                    setText(formatDelay(ClickSettings.getDelaySeconds(this@MainActivity)))
+                    setText(ClickPolicy.formatDelay(ClickSettings.getDelaySeconds(this@MainActivity)))
                     inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
                     imeOptions = EditorInfo.IME_ACTION_DONE
                     setSingleLine(true)
@@ -325,8 +336,7 @@ class MainActivity : Activity() {
     }
 
     private fun applyDelayFromInput(showSuccessToast: Boolean): Boolean {
-        val rawValue = delayInput.text.toString().trim()
-        val value = rawValue.toFloatOrNull()
+        val value = ClickPolicy.parseDelay(delayInput.text.toString())
         if (value == null) {
             showDelayError()
             restoreSavedDelayText()
@@ -340,7 +350,7 @@ class MainActivity : Activity() {
 
         delayError.visibility = View.GONE
         ClickSettings.saveDelaySeconds(this, value)
-        delayInput.setText(formatDelay(value))
+        delayInput.setText(ClickPolicy.formatDelay(value))
         delayInput.setSelection(delayInput.text.length)
         if (showSuccessToast) {
             Toast.makeText(this, R.string.seconds_applied, Toast.LENGTH_SHORT).show()
@@ -354,7 +364,7 @@ class MainActivity : Activity() {
     }
 
     private fun restoreSavedDelayText() {
-        delayInput.setText(formatDelay(ClickSettings.getDelaySeconds(this)))
+        delayInput.setText(ClickPolicy.formatDelay(ClickSettings.getDelaySeconds(this)))
         delayInput.setSelection(delayInput.text.length)
     }
 
@@ -381,7 +391,11 @@ class MainActivity : Activity() {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(DONATE_URL)).apply {
             addCategory(Intent.CATEGORY_BROWSABLE)
         }
-        startActivity(intent)
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, R.string.no_browser_available, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun isAccessibilityServiceEnabled(): Boolean {
@@ -418,10 +432,6 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         )
-    }
-
-    private fun formatDelay(value: Float): String {
-        return "%.1f".format(value)
     }
 
     private companion object {

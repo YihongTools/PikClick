@@ -23,6 +23,13 @@ Describe 'GitHub Release artifact integrity contracts' {
   (Compare-ArtifactIntegrity -LocalSha ('a'*64) -DownloadedSha ('b'*64) -GithubDigest ('sha256:' + ('b'*64))).ExitCode | Should Be 10
   (Compare-ArtifactIntegrity -LocalSha 'a' -DownloadedSha 'a' -GithubDigest $null).ExitCode | Should Be 21
  }
+ It 'passes without the optional sidecar asset' {
+  $h=('a' * 64)
+  foreach ($sidecar in @($null,'')) {
+   $result=Compare-ArtifactIntegrity -LocalSha $h -DownloadedSha $h -GithubDigest ('sha256:' + $h) -SidecarSha $sidecar
+   $result.RemoteIntegrity | Should Be 'PASS'; $result.ExitCode | Should Be 0
+  }
+ }
  It 'distinguishes remote internal integrity from local artifact identity' {
   $remote=('a' * 64); $local=('b' * 64)
   $result=Compare-ArtifactIntegrity -LocalSha $local -DownloadedSha $remote -GithubDigest ('sha256:' + $remote) -SidecarSha $remote

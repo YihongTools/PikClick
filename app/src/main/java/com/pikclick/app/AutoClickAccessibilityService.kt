@@ -35,7 +35,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
             .addStroke(GestureDescription.StrokeDescription(clickPath, 0, CLICK_DURATION_MS))
             .build()
 
-        dispatchGesture(
+        val dispatched = dispatchGesture(
             gesture,
             object : GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
@@ -48,6 +48,7 @@ class AutoClickAccessibilityService : AccessibilityService() {
             },
             null,
         )
+        if (!dispatched) callback(false)
     }
 
     companion object {

@@ -49,4 +49,5 @@
     <string name="delay_description">Time between the two taps</string>
     <string name="operation_hint">Tap the floating button for the first tap.\nThe second tap runs automatically after the countdown.</string>
     <string name="safety_title">Safety reminder</string>
+    <string name="no_browser_available">No app available to open web pages</string>
 </resources>
