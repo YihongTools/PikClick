@@ -1,5 +1,7 @@
 # GitHub Release Artifact Integrity Implementation Plan
 
+> **Historical record — do not execute.** This describes past work and may not match the current app. See the [behavior spec](../../BEHAVIOR_SPEC.md) and [release procedure](../../LOCAL_RELEASE.md) for current rules.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox syntax for tracking.
 
 **Goal:** Add a read-only verifier that proves local APK, freshly downloaded GitHub Release APK, GitHub Asset API digest, and applicable `.sha256` sidecar agree.

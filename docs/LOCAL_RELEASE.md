@@ -1,82 +1,80 @@
-# Local release signing / 本機正式版簽章
+# 發布流程 / Release procedure
 
-PikClick keeps the Android release private key on the maintainer's computer. GitHub Actions only builds an unsigned APK and never receives the keystore or its passwords.
+維護者從頭到尾照這份做。驗收項目在 [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)，測試步驟在 [ANDROID_TESTING.md](ANDROID_TESTING.md)。
 
-PikClick 將 Android 正式版私鑰保留在維護者電腦。GitHub Actions 只建置未簽章 APK，不會取得 keystore 或任何密碼。
+*English summary: the release key stays on the maintainer's computer. The GitHub Release workflow only builds an unsigned release APK and never receives the keystore or its passwords. Build, sign, verify, and upload locally by following the commands below.*
 
-## 1. Protect the signing material / 保護簽章資料
+## 1. 簽章資料
 
-Keep these ignored local files in the repository root:
+正式版私鑰只留在維護者電腦。倉庫根目錄需要兩個已被 Git 忽略的檔案：
 
 - `release-key.jks`
-- `keystore.properties`
+- `keystore.properties`，內含 `storeFile`（相對於倉庫根目錄）、`storePassword`、`keyAlias`、`keyPassword`
 
-The properties file must define `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`. Keep an encrypted offline backup. Never commit, upload, paste, or log either file or its values.
+請另做加密離線備份。不得提交、上傳、貼出或記錄這兩個檔案或其內容。
 
-`keystore.properties` 必須包含上述四個欄位。請另做加密離線備份，且不得提交、上傳、貼出或記錄檔案及密碼內容。
+**私鑰或密碼遺失時停止發布。**更新既有 App 不可改用新金鑰，否則 Android 會視為不同簽署者並拒絕更新。
 
-## 2. Build and verify locally / 本機建置與驗證
+## 2. 準備版本
 
-Run from PowerShell in the repository root:
+1. 在 `app/build.gradle.kts` 提高 `versionCode` 並修改 `versionName`。版本號只寫在這裡，APK 檔名會自動帶入。
+2. 新增 `docs/releases/v<版本>.md`，寫變更、測試結果與未驗證的項目。
+3. 完成 [ANDROID_TESTING.md](ANDROID_TESTING.md) 的測試，提交並推送。
+
+## 3. 建置
+
+在倉庫根目錄的 PowerShell 執行，之後的指令沿用同一個視窗：
 
 ```powershell
+$version = "X.Y.Z"   # 改成這次的 versionName
+$apk = ".\dist\PikClick-v$version-release.apk"
 .\gradlew.bat clean testDebugUnitTest lintRelease checksumReleaseApk --stacktrace
 ```
 
-The command builds a locally signed and optimized APK, then writes these files:
+產生 `dist/PikClick-v<版本>-release.apk` 與同名 `.sha256`。
 
-- `dist/PikClick-v2.1.3-release.apk`
-- `dist/PikClick-v2.1.3-release.apk.sha256`
+缺少簽章資料時，`checksumReleaseApk` 會直接停止，不會替 `dist/` 裡的舊 APK 產生校驗碼。專案路徑含非 ASCII 字元時，中間產物在 `~/.gradle/pikclick-build/app`，`dist/` 的位置不變。
 
-Verify the APK signature before upload:
+## 4. 檢查簽章
 
 ```powershell
-$sdk = $env:LOCALAPPDATA + "\Android\Sdk"
-$apksigner = Get-ChildItem "$sdk\build-tools\*\apksigner.bat" | Sort-Object FullName -Descending | Select-Object -First 1
-& $apksigner.FullName verify --verbose --print-certs .\dist\PikClick-v2.1.3-release.apk
-Get-FileHash .\dist\PikClick-v2.1.3-release.apk -Algorithm SHA256
+$apksigner = Get-ChildItem "$env:LOCALAPPDATA\Android\Sdk\build-tools\*\apksigner.bat" | Sort-Object FullName -Descending | Select-Object -First 1
+& $apksigner.FullName verify --verbose --print-certs $apk
+Get-FileHash $apk -Algorithm SHA256
+Get-Content "$apk.sha256"
 ```
 
-Confirm that `Verified` is shown and that the SHA-256 output matches the `.sha256` file.
+三項都要符合：
 
-確認輸出包含 `Verified`，並核對 SHA-256 與 `.sha256` 檔案一致。
+- 第一行是 `Verifies`。
+- 憑證（certificate）的 SHA-256 是 `4c6ef1cfef346c4febeea39bfe33e03b3d086dfa9b99af8653828b52417139de`。不同就是用錯金鑰，**不可發布**。
+- 檔案的 SHA-256 與 `.sha256` 相同。
 
-## 3. Upload manually / 手動上傳
+## 5. 標籤與上傳
 
-Create or edit the GitHub Release, then upload both the signed APK and its `.sha256` file. Do not upload the unsigned CI artifact as a public release asset.
+1. 在這次發布的 commit 建立並推送標籤 `v<版本>`。推送 `v*` 標籤會啟動 GitHub 的 Release Build，產生未簽章 APK，只供檢查，不可當成正式版附件。
+2. 建立 GitHub Release，手動上傳已簽章 APK 與 `.sha256`。
 
-建立或編輯 GitHub Release，手動上傳已簽章 APK 與 `.sha256`。請勿將 CI 的未簽章 artifact 當成公開正式版附件。
+Release Build 明確傳入 `-PunsignedRelease=true`，即使執行環境改變也不會套用簽章。
 
-The CI workflow explicitly passes `-PunsignedRelease=true`, so it cannot accidentally use a signing configuration even if a runner environment changes.
-
-CI 明確傳入 `-PunsignedRelease=true`，即使 runner 環境改變，也不會意外套用簽章設定。
-
-## Recovery rule / 復原規則
-
-If the signing key or either password is unavailable, stop the release. Do not generate a replacement key for an update: Android will reject it as a different signer.
-
-若私鑰或任一密碼無法取得，必須停止發布。更新既有 App 時不可改用新金鑰，否則 Android 會視為不同簽署者並拒絕更新。
-
-## 4. Verify the published Release artifact
-
-After uploading the signed APK and optional `.sha256` asset, run this read-only verifier from the repository root:
+## 6. 驗證已發布的檔案
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Verify-GitHubRelease.ps1 `
-  -Run -Repository YihongTools/PikClick -Tag v2.1.1 `
-  -AssetName PikClick-v2.1.1-release.apk `
-  -LocalApkPath .\dist\PikClick-v2.1.1-release.apk
+  -Run -Repository YihongTools/PikClick -Tag "v$version" `
+  -AssetName "PikClick-v$version-release.apk" `
+  -LocalApkPath $apk
 ```
 
-`PASS` (exit code 0) requires both `LOCAL_SHA256 == DOWNLOADED_SHA256` and `DOWNLOADED_SHA256 == GITHUB_ASSET_DIGEST`. If the exact `.sha256` asset exists, its value must also equal `LOCAL_SHA256`. The verifier downloads into a new temporary directory on every run and never uses the API digest as a substitute for hashing the downloaded APK.
+工具每次都重新下載，比對本機、下載檔與 GitHub 記錄的 SHA-256；有 `.sha256` 附件時也一併比對。它只讀取，不會修改 Release。
 
-Exit codes: `0` PASS, `10` FAIL, `20` BLOCKED, `21` NOT VERIFIED. A blocked network, API, missing asset, or failed download is not a pass.
-## 5. Canonical v2.1.1 published artifact
+| 結束碼 | 意義 |
+|---|---|
+| 0 | PASS，全部相符 |
+| 10 | FAIL，不相符 |
+| 20 | BLOCKED，網路、API 或附件有問題 |
+| 21 | NOT VERIFIED，無法驗證 |
 
-The verified GitHub Release asset is the canonical published artifact for v2.1.1:
+只有 0 算通過。把版本、標籤 commit、SHA-256 與結果記到 `docs/releases/v<版本>.md`。
 
-- Version: `v2.1.1`
-- Tag commit: `b35bd3a01f9771c99b9b5eaf65651ac7b857d2fd`
-- Canonical published APK SHA-256: `afc8e0925ba64d0aba3fb76dcb2a8cdf4c42c26d7de0f08c38bb9994891d72c0`
-
-A same-version APK currently present in the repository's local `dist/` directory is not necessarily the canonical published artifact. The canonical artifact is the verified GitHub Release asset; local APK identity must be checked explicitly.
+以 GitHub Release 上驗證過的檔案為準。本機 `dist/` 裡同版本的 APK 不一定是同一份，例如 [v2.1.1](releases/v2.1.1.md)。

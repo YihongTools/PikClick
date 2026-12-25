@@ -1,5 +1,7 @@
 # PikClick Exercise 03 Visual Hierarchy Design
 
+> **Historical record — do not execute.** This describes past work and may not match the current app. See the [behavior spec](../../BEHAVIOR_SPEC.md) and [release procedure](../../LOCAL_RELEASE.md) for current rules.
+
 ## Goal
 
 Polish the existing Android main screen and overlay presentation so permission status, delay input, primary action, Donate, typography, spacing, surfaces, focus, pressed, and inline-error states form a clear visual hierarchy without changing functional semantics.

@@ -82,6 +82,13 @@ kotlin {
     }
 }
 
+// Without signing, assembleRelease only writes an unsigned APK, and the checksum would describe an old APK in dist/.
+gradle.taskGraph.whenReady {
+    if (!hasReleaseSigning && hasTask("${project.path}:copyReleaseApk")) {
+        throw GradleException("Release signing is not configured. See docs/LOCAL_RELEASE.md. No APK was copied or hashed.")
+    }
+}
+
 tasks.register<Copy>("copyReleaseApk") {
     dependsOn("assembleRelease")
     from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))

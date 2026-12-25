@@ -1,5 +1,7 @@
 # GitHub 首頁規格（v2.1.1）
 
+> **歷史文件：**v2.1.1 的 README 改版工作，已完成。版本與要求只適用當時，不要照此修改現在的 README。
+
 ## 功能目標
 
 為 `YihongTools/PikClick` 提供可直接作為 GitHub 首頁的中英文 README，清楚傳達用途、限制、安裝、開發與 Roadmap，並將 Android Release 版本統一為 v2.1.1。

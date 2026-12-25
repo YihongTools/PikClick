@@ -1,5 +1,7 @@
 # PikClick Hybrid H Main Screen Implementation Plan
 
+> **Historical record — do not execute.** This describes past work and may not match the current app. See the [behavior spec](../../BEHAVIOR_SPEC.md) and [release procedure](../../LOCAL_RELEASE.md) for current rules.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Implement the approved Hybrid H main-screen grouping while preserving PikClick's existing behavior.

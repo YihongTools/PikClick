@@ -1,5 +1,7 @@
 # GitHub Release Artifact Integrity 驗證規格
 
+> **Historical record — do not execute.** This describes past work and may not match the current app. See the [behavior spec](../../BEHAVIOR_SPEC.md) and [release procedure](../../LOCAL_RELEASE.md) for current rules.
+
 ## 1. 功能目標
 
 建立一個唯讀、可重複執行的 GitHub Release artifact 驗證流程，獨立確認：

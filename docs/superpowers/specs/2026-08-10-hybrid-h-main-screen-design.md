@@ -1,5 +1,7 @@
 # PikClick Hybrid H Main Screen Design
 
+> **Historical record — do not execute.** This describes past work and may not match the current app. See the [behavior spec](../../BEHAVIOR_SPEC.md) and [release procedure](../../LOCAL_RELEASE.md) for current rules.
+
 ## Goal
 
 Restructure the existing PikClick main screen around the approved Hybrid H concept while preserving all functional semantics. The resulting scan order is app identity, permission status, delay and primary action, safety guidance, then Donate.
